@@ -223,7 +223,7 @@
   }
   #heartLayer{ position:relative; overflow:hidden; pointer-events:none; }
   .floatHeart{
-    position:absolute; bottom:-28px; color:var(--coral); text-shadow:0 2px 0 rgba(0,0,0,.35);
+    position:absolute; bottom:-28px; color:#ffd23f; text-shadow:0 2px 0 rgba(0,0,0,.35);
     animation:heartRise 2.2s ease-out both;
   }
   @keyframes heartRise{
@@ -535,7 +535,9 @@ const TILE_IMG = {};
 Object.keys(TILE_SRC).forEach(n=>{ const img = new Image(); img.src = TILE_SRC[n]; TILE_IMG[n] = img; });
 
 // 16x16 props drawn from text: each letter is a colour, "." is see-through
-const PIXEL_COLORS = { K:'#3a2a2a', W:'#ffffff', B:'#5a8fd8', R:'#e0604f', D:'#b8453a', N:'#8a5a3a', T:'#f2cfa0' };
+const PIXEL_COLORS = { K:'#3a2a2a', W:'#ffffff', B:'#5a8fd8', R:'#e0604f', D:'#b8453a', N:'#8a5a3a', T:'#f2cfa0',
+  G:'#3f8f5a', S:'#b9d8c0', Y:'#ffd23f', P:'#f7a8c4' };
+const PIXEL_SIZE = { record:2, jenga:2, picnic:3 }; // tiles across, for maps drawn zoomed out; the rest are 1
 const PIXEL_PROPS = {
   shoebox: [
     '................',
@@ -572,16 +574,106 @@ const PIXEL_PROPS = {
     '...KNNNKKNNNK...',
     '...KTTK..KTTK...',
     '....KK....KK....'
+  ],
+  record: [
+    'KKKKKKKKKKKKKKKK',
+    'KWWWWWWWWWWWWWWK',
+    'KKKKWWWKWKWKKKWK',
+    'KKWWWKWKWKWKWKWK',
+    'KKKKWWWKKKWKKKWK',
+    'KWWKWKWWWKWWWKWK',
+    'KKKKWWWWWKWKKKWK',
+    'KWWWWWWWWWWWWWWK',
+    'KWRRRRRRRRRRRRWK',
+    'KWWWWWWWWWWWWWWK',
+    'KKKKKKKKKKKKKKKK',
+    '...KN......NK...',
+    '..KNK......KNK..',
+    '..KN........NK..',
+    '.KNK........KNK.',
+    '.KK..........KK.'
+  ],
+  jenga: [
+    '................',
+    '...KKKKKKKKKK...',
+    '...KTTTTTTTTK...',
+    '...KKKKKKKKKK...',
+    '...KNNK..KNNK...',
+    '...KKKKKKKKKKKK.',
+    '...KTTTTTTTTTTK.',
+    '...KKKKKKKKKKKK.',
+    '...KNNKNNKNNK...',
+    '...KKKKKKKKKK...',
+    '...KTTTTTTTTK...',
+    '...KKKKKKKKKK...',
+    '...KNNK..KNNK...',
+    '...KKKKKKKKKK...',
+    '...KTTTTTTTTK...',
+    '...KKKKKKKKKK...'
+  ],
+  palm: [
+    '......SS........',
+    '..SS.SGGS.SS....',
+    '.SGGSSGGSSGGS...',
+    '.SGGGSGGSGGGS...',
+    '..SGGGGGGGGS....',
+    'SSSSGGGGGGSSSS..',
+    'SGGGGGGGGGGGGS..',
+    '.SSGGSGGSGGSS...',
+    '..SGS.GG.SGS....',
+    '...S..GG..S.....',
+    '......GG........',
+    '...KKKKKKKKK....',
+    '...KRRRRRRRK....',
+    '....KRRRRRK.....',
+    '....KDDDDDK.....',
+    '....KKKKKKK.....'
+  ],
+  picnic: [
+    '................',
+    'KKKKKKKKKKKKKKKK',
+    'KRRWWRRWWRRWWRRK',
+    'KRRWWRRWWRRWWRRK',
+    'KWWRRWWRRWWRRWWK',
+    'KWWKKKKRRWKKRWWK',
+    'KRKBBBBKWKPPKRRK',
+    'KRKTTTTKWKPPKRRK',
+    'KWKBBBBKRKWWKWWK',
+    'KWWKKKKRRWKTKWWK',
+    'KRRWWRRWWRRKWRRK',
+    'KRRWWRRWWRRWWRRK',
+    'KWWRRWWRRWWRRWWK',
+    'KWWRRWWRRWWRRWWK',
+    'KKKKKKKKKKKKKKKK',
+    '................'
+  ],
+  heartflower: [
+    '................',
+    '................',
+    '....YY...YY.....',
+    '...YYYY.YYYY....',
+    '...YYYYYYYYY....',
+    '...YYYYYYYYY....',
+    '....YYYYYYY.....',
+    '.....YYYYY......',
+    '......YYY.......',
+    '.......Y........',
+    '.......G........',
+    '..GG...G........',
+    '...GGG.G.GG.....',
+    '.....GGGGG......',
+    '.......G........',
+    '................'
   ]
 };
 Object.keys(PIXEL_PROPS).forEach(n=>{
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
+  const c = document.createElement('canvas'), k = PIXEL_SIZE[n] || 1;
+  c.width = c.height = 16*k;
   const cx = c.getContext('2d');
   PIXEL_PROPS[n].forEach((row, y)=>[...row].forEach((ch, x)=>{
     if(ch === '.') return;
     cx.fillStyle = PIXEL_COLORS[ch];
-    cx.fillRect(x, y, 1, 1);
+    cx.fillRect(x*k, y*k, k, k);
   }));
   TILE_IMG[n] = c;
 });
@@ -812,7 +904,9 @@ const MAPS = {
       [1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1],
       [1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1]
     ],
-    defaultProps: [],
+    defaultProps: [
+      {x:9, y:13, wT:1, hT:1, img:'heartflower', walkable:false}
+    ],
     spawn: {x:6,y:8,facing:'down'},
     warps: [
       {x:6,y:8,dir:'up', to:'room', spawnX:4, spawnY:8, spawnFacing:'up'},
@@ -855,7 +949,9 @@ const MAPS = {
       [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0,0,0,1,1]
     ],
-    defaultProps: [],
+    defaultProps: [
+      {x:5, y:10, wT:1, hT:1, img:'palm', walkable:false}
+    ],
     spawn: {x:5,y:26,facing:'up'},
     warps: [
       {x:0,y:15,dir:'left', to:'celadon', spawnX:58, spawnY:13, spawnFacing:'left'},
@@ -1100,7 +1196,9 @@ const MAPS = {
       [1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1]
     ],
-    defaultProps: [],
+    defaultProps: [
+      {x:24, y:19, wT:2, hT:2, img:'record', walkable:false}
+    ],
     spawn: {x:22,y:24,facing:'up'},
     warps: [
       {x:22,y:25,dir:'down', to:'city', spawnX:24, spawnY:17, spawnFacing:'down'},
@@ -1177,7 +1275,9 @@ const MAPS = {
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
     ],
-    defaultProps: [],
+    defaultProps: [
+      {x:16, y:51, wT:3, hT:3, img:'picnic', walkable:false}
+    ],
     spawn: {x:52, y:19, facing:'left'},
     warps: [
       {x:52,y:19,dir:'right', to:'celadon', spawnX:0, spawnY:23, spawnFacing:'right'},
@@ -1234,7 +1334,9 @@ const MAPS = {
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
     ],
-    defaultProps: [],
+    defaultProps: [
+      {x:33, y:13, wT:2, hT:2, img:'jenga', walkable:false}
+    ],
     spawn: {x:70, y:2, facing:'left'},
     warps: [
       {x:70,y:2,dir:'right', to:'driveway', spawnX:30, spawnY:51, spawnFacing:'up'}
@@ -1427,6 +1529,7 @@ const NPCS = [
     name: 'Liz',
     dialogue: [
       "Honestly? I was so nervous that first night I barely tasted half the food.",
+      "I got my usual stone bibimbap, he got the bulgogi and loved it. I was too shy to look him in the eye.",
       "But something about this place just put us both at ease — we ended up staying for hours, way past when the food was even still warm.",
       "Good food, better company. Can't complain, even with the banchan overload in hindsight."
     ]
@@ -1744,6 +1847,7 @@ const MEMENTOS = [
     caption: "The first messages he ever sent her — asking her to badminton, then dinner after.",
     memoryId: 'first-text',
     afterPhoto: [
+      { who:'Liz', text:"I was napping on the sofa. Woke up, saw his message, and went whaaaat?!" },
       "And after all that texting back and forth, we finally went out properly.",
       "Took me long enough to actually work up the nerve to ask — but I got there eventually."
     ],
@@ -1799,9 +1903,10 @@ const MEMENTOS = [
     tiles: [],
     speaker: 'Liz',
     img: MALL_HANDHOLD_SRC,
-    caption: "The selfie right where it happened, and hand in hand on the walk back after.",
+    caption: "April 13, 2025. The selfie right where it happened, and hand in hand on the walk back after.",
     memoryId: 'mall-handhold',
     afterPhoto: [
+      "After that we went looking for the secret garden, hand in hand. It took us forever to find it.",
       "That was it, honestly. No grand \"will you be my girlfriend\" moment — he never actually asked, if you can believe that. Hmph.",
       "But somehow, that was enough. That's how we became us."
     ]
@@ -1869,15 +1974,35 @@ const MEMENTOS = [
 
 /* ---------- Keepsakes (optional little finds, marked with a yellow heart) ----------
    Never needed for the story and not counted as memories. The object itself
-   is a prop on the same tile in that map's defaultProps. */
+   is a prop on the same tiles in that map's defaultProps. "hidden" ones get
+   no heart. */
 const KEEPSAKES = [
   { id:'badminton-shoes', map:'kahouse', x:1, y:7, found:false, dialogue: [
     "Badminton shoes. The first gift he ever bought me.",
     "We returned that pair, so he got me another. I still play in them."
   ] },
   { id:'monkey-toy', map:'kahouse', x:10, y:3, found:false, dialogue: [
-    "From Japan. You don't really like it, but it looks so much like you.",
-    "Sorry bb."
+    "I got this for him in Japan. He doesn't really like it, but it looks so much like him.",
+    "I couldn't help it."
+  ] },
+  { id:'picnic', map:'driveway', x:16, y:51, size:3, found:false, dialogue: [
+    "One night he \"kidnapped\" me to watch airplanes. He packed a mat, biscuits, ice cream and tuna.",
+    "It was soooo yummy. He still owes me that tuna."
+  ] },
+  { id:'running-record', map:'gym', x:24, y:19, size:2, found:false, dialogue: [
+    "6km at 5:49 per km! I paced him the whole way and didn't tell him.",
+    "...Apparently the distance was wrong. Oh well, we take it."
+  ] },
+  { id:'joey-palm', map:'city', x:5, y:10, found:false, dialogue: [
+    "Silver joey palm. He wants one in the middle of the living room."
+  ] },
+  { id:'jenga', map:'beach', x:33, y:13, size:2, found:false, dialogue: [
+    "Jenga. Kay Aun lost.",
+    "This stays up forever."
+  ] },
+  { id:'yellow-heart', map:'town', x:9, y:13, hidden:true, found:false, dialogue: [
+    "Why a yellow heart? Because I never sent it to anyone else. Red and pink are too common.",
+    "Only he gets yellow."
   ] }
 ];
 
@@ -2158,8 +2283,8 @@ function draw(){
   MEMENTOS.filter(m=>m.map===currentMapId && mementoHasHint(m)).forEach(m=>{
     drawHintMarker(gctx, m.hintX*TILE, m.hintY*TILE, '#ffd166', 1/zoom);
   });
-  KEEPSAKES.filter(k=>k.map===currentMapId && !k.found).forEach(k=>{
-    drawHeartMarker(gctx, k.x*TILE+TILE/2, k.y*TILE-6/zoom, 1/zoom);
+  KEEPSAKES.filter(k=>k.map===currentMapId && !k.found && !k.hidden).forEach(k=>{
+    drawHeartMarker(gctx, (k.x+(k.size||1)/2)*TILE, k.y*TILE-11/zoom, 1/zoom);
   });
   MAP_HINTS.filter(h=>h.map===currentMapId).forEach(h=>{
     drawHintMarker(gctx, h.hintX*TILE, h.hintY*TILE, '#6fb5ff', 1/zoom);
@@ -3084,7 +3209,8 @@ function tryInteract(){
   if(spot){ startTransition(()=>startMinigame(spot.kind, spot.id)); return true; }
   const memento = mementoAt(t.x, t.y);
   if(memento){ openMemento(memento); return true; }
-  const keepsake = KEEPSAKES.find(k=>k.map===currentMapId && k.x===t.x && k.y===t.y);
+  const keepsake = KEEPSAKES.find(k=>k.map===currentMapId
+    && t.x>=k.x && t.x<k.x+(k.size||1) && t.y>=k.y && t.y<k.y+(k.size||1));
   if(keepsake){
     keepsake.found = true;
     playSfx('notify');
@@ -3335,9 +3461,11 @@ function openDialogue(npc){
 }
 
 function renderDialogueLine(){
-  dialogNameEl().textContent = activeNPC.name || HIM_NAME;
-  dialogTextEl().textContent = activeNPC.dialogue[dialogueLineIdx];
-  playVoice(activeNPC.name || HIM_NAME, activeNPC.dialogue[dialogueLineIdx]);
+  const line = activeNPC.dialogue[dialogueLineIdx]; // plain text, or {who, text} when someone else chimes in
+  const who = line.who || activeNPC.name || HIM_NAME, text = line.text || line;
+  dialogNameEl().textContent = who;
+  dialogTextEl().textContent = text;
+  playVoice(who, text);
 }
 
 function advanceDialogue(){
