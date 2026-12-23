@@ -187,7 +187,7 @@
   #abtn-a{ top:0; right:0; }
   #abtn-b{ top:32px; right:54px; }
 
-  #toolRow{ display:flex; gap:10px; margin-top:14px; }
+  #toolRow{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:14px; }
   .toolBtn{
     font-size:12px; background:rgba(255,255,255,.1); color:var(--cream);
     border:1px solid rgba(255,255,255,.25); border-radius:8px; padding:7px 12px; cursor:pointer;
@@ -221,6 +221,17 @@
     font-size:12px; font-weight:700; letter-spacing:.5px; white-space:nowrap;
     box-shadow:0 4px 0 var(--coral-dark); animation:toastPop .25s ease-out;
   }
+  #heartLayer{ position:relative; overflow:hidden; pointer-events:none; }
+  .floatHeart{
+    position:absolute; bottom:-28px; color:var(--coral); text-shadow:0 2px 0 rgba(0,0,0,.35);
+    animation:heartRise 2.2s ease-out both;
+  }
+  @keyframes heartRise{
+    0%{ transform:translate(0,0) scale(.6); opacity:0; }
+    15%{ opacity:1; }
+    100%{ transform:translate(var(--drift),-300px) scale(1.1); opacity:0; }
+  }
+  @media (prefers-reduced-motion:reduce){ .floatHeart{ display:none; } }
   @keyframes toastPop{ from{ transform:translateX(-50%) scale(.7); opacity:0;} to{ transform:translateX(-50%) scale(1); opacity:1;} }
 
   /* ---------- Journal ---------- */
@@ -282,6 +293,7 @@
           <button id="welcomeDialogBtn">Let's go! (or press A)</button>
         </div>
       </div>
+      <div id="heartLayer"></div>
       <div id="memoryToast"></div>
       <div id="dialogBox">
         <div id="dialogName"></div>
@@ -318,6 +330,7 @@
     </div>
     <div id="toolRow">
       <button class="toolBtn" id="journalBtn">Memory Journal</button>
+      <button class="toolBtn" id="soundBtn">Sound: On</button>
       <button class="toolBtn" id="collisionToggleBtn">Show Collision</button>
     </div>
   </div>
@@ -1913,6 +1926,7 @@ function tryMove(dir){
     else if(dir==='left') dx=-1; else if(dir==='right') dx=1;
     const nx = Math.max(0, Math.min(map.w-1, player.x+dx));
     const ny = Math.max(0, Math.min(map.h-1, player.y+dy));
+    playSfx('door');
     pendingDoorAction = ()=> enterMap(warp.to, warp.spawnX, warp.spawnY, warp.spawnFacing);
     player.x = nx; player.y = ny;
     player.targetPx = nx*TILE; player.targetPy = ny*TILE;
@@ -1928,7 +1942,11 @@ function tryMove(dir){
   if(mgTile) pendingDoorAction = ()=> startMinigame(mgTile.game);
   if(currentMapId==='beach' && beachEggHuntStarted && !beachEggHuntDone()){
     const egg = TURTLE_EGGS.find(e=>!e.found && e.x===nx && e.y===ny);
-    if(egg){ egg.found = true; playNotifySound(); }
+    if(egg){
+      egg.found = true;
+      playSfx('egg');
+      eggPop = { x:egg.x, y:egg.y, at:Date.now(), text:`${TURTLE_EGGS.filter(e=>e.found).length}/${TURTLE_EGGS.length} found!` };
+    }
   }
   player.x=nx; player.y=ny;
   player.targetPx = nx*TILE; player.targetPy = ny*TILE;
@@ -2078,6 +2096,7 @@ function draw(){
       drawEggMarker(gctx, e.x*TILE+TILE/2, e.y*TILE+TILE/2, 1/zoom);
     });
   }
+  if(eggPop && currentMapId==='beach') drawEggPop(gctx, 1/zoom);
   if(currentMapId === 'badminton') drawCourt1Rally(gctx);
   if(currentMapId === 'mall') {
     drawMallExitSign(gctx, 4.5*TILE, 21*TILE);
@@ -2154,6 +2173,38 @@ function drawHintMarker(ctx, x, y, color, mscale){
   ctx.font = `bold ${15*mscale}px monospace`;
   ctx.textAlign = 'center';
   ctx.fillText('!', x, cy);
+}
+
+const EGG_POP_MS = 1500;
+let eggPop = null; // {x, y, at, text} for the most recently found egg
+function drawEggPop(ctx, mscale){
+  const t = (Date.now()-eggPop.at)/EGG_POP_MS;
+  if(t >= 1){ eggPop = null; return; }
+  const cx = eggPop.x*TILE+TILE/2, cy = eggPop.y*TILE+TILE/2, ease = 1-Math.pow(1-t, 3);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (1-t)*2);
+  for(let i=0;i<10;i++){
+    const ang = i/10*Math.PI*2, dist = (10+(i%2)*8)*mscale + ease*22*mscale, r = 3*mscale*(1-t*0.6);
+    ctx.fillStyle = i%2 ? '#fff6df' : '#ffd166';
+    ctx.save();
+    ctx.translate(cx+Math.cos(ang)*dist, cy+Math.sin(ang)*dist);
+    ctx.rotate(Math.PI/4);
+    ctx.fillRect(-r, -r, r*2, r*2);
+    ctx.restore();
+  }
+  const width = MAPS[currentMapId].w*TILE;
+  ctx.font = `bold ${15*mscale}px sans-serif`;
+  ctx.textAlign = 'center';
+  const half = ctx.measureText(eggPop.text).width/2 + 6*mscale;
+  const tx = Math.max(half, Math.min(width-half, cx));
+  const ty = Math.max(20*mscale, cy - (34+ease*14)*mscale);
+  ctx.lineWidth = 4*mscale;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#2a1030';
+  ctx.strokeText(eggPop.text, tx, ty);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText(eggPop.text, tx, ty);
+  ctx.restore();
 }
 
 function drawEggMarker(ctx, x, y, mscale){
@@ -2955,30 +3006,201 @@ const photoViewerEl = ()=>document.getElementById('photoViewer');
 const photoViewerImgEl = ()=>document.getElementById('photoViewerImg');
 const photoViewerCaptionEl = ()=>document.getElementById('photoViewerCaption');
 
-let audioCtx = null;
-function playNotifySound(){
-  try{
-    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(audioCtx.state === 'suspended') audioCtx.resume();
-    const now = audioCtx.currentTime;
-    const notes = [ {freq:1180, start:0, dur:0.09}, {freq:1480, start:0.1, dur:0.16} ];
-    notes.forEach(n=>{
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = n.freq;
-      gain.gain.setValueAtTime(0.0001, now+n.start);
-      gain.gain.exponentialRampToValueAtTime(0.22, now+n.start+0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now+n.start+n.dur);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now+n.start);
-      osc.stop(now+n.start+n.dur+0.02);
-    });
-  }catch(e){ /* Web Audio unavailable — fail silently */ }
+/* ---------- Sound ----------
+   Everything is synthesised, so there are no audio files to load. Songs are
+   original tunes: 4/4, one chord per bar, melody bars split by "|", each
+   note written as pitch:beats and "-" for a rest. */
+const MUTE_KEY = 'ourstory-muted';
+let audioCtx = null, masterGain = null, musicGain = null, sfxGain = null;
+let muted = false;
+try{ muted = localStorage.getItem(MUTE_KEY) === '1'; }catch(e){ /* storage blocked */ }
+
+function initAudio(){
+  if(audioCtx) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return;
+  audioCtx = new Ctx();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = muted ? 0 : 1;
+  masterGain.connect(audioCtx.destination);
+  musicGain = audioCtx.createGain(); musicGain.gain.value = 0.5; musicGain.connect(masterGain);
+  sfxGain = audioCtx.createGain(); sfxGain.gain.value = 0.7; sfxGain.connect(masterGain);
+  // phones only let sound start from a touch, and pause it when the tab is hidden
+  const wake = ()=>{ if(audioCtx.state !== 'running' && !document.hidden) audioCtx.resume().catch(()=>{}); };
+  wake();
+  ['pointerup','keydown'].forEach(ev=>window.addEventListener(ev, wake));
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) audioCtx.suspend().catch(()=>{}); else wake(); });
+  setInterval(scheduleMusic, 100);
+}
+
+function setMuted(on){
+  muted = on;
+  try{ localStorage.setItem(MUTE_KEY, on ? '1' : '0'); }catch(e){ /* storage blocked */ }
+  if(masterGain) masterGain.gain.setTargetAtTime(on ? 0 : 1, audioCtx.currentTime, 0.03);
+  renderSoundBtn();
+}
+function renderSoundBtn(){
+  document.getElementById('soundBtn').textContent = muted ? 'Sound: Off' : 'Sound: On';
+}
+
+const SEMITONES = {C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,Bb:10,B:11};
+function noteFreq(name){
+  const m = name.match(/^([A-G][#b]?)(\d)$/);
+  return 440 * Math.pow(2, (SEMITONES[m[1]] + (Number(m[2])+1)*12 - 69)/12);
+}
+
+function playTone(freq, at, dur, type, vol, out){
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at+0.01);
+  g.gain.setValueAtTime(vol, at+Math.max(0.01, dur*0.5));
+  g.gain.linearRampToValueAtTime(0.0001, at+dur);
+  osc.connect(g); g.connect(out);
+  osc.start(at); osc.stop(at+dur+0.02);
+}
+
+let noiseBuffer = null;
+function noiseSource(){
+  if(!noiseBuffer){
+    noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  return src;
+}
+
+function playHat(at, vol, out){
+  const src = noiseSource(), hp = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  hp.type = 'highpass'; hp.frequency.value = 6000;
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at+0.05);
+  src.connect(hp); hp.connect(g); g.connect(out);
+  src.start(at); src.stop(at+0.06);
+}
+
+const SONGS = {
+  cosy: { bpm:84, lead:'triangle', chords:'F Dm Bb C F Am Bb C',
+    melody:'A4:1 C5:1 F5:1.5 E5:.5 | D5:2 A4:1 -:1 | Bb4:1 D5:1 F5:1 D5:1 | C5:3 -:1 | A4:1 C5:1 A5:1.5 G5:.5 | E5:2 C5:1 -:1 | D5:1 F5:.5 E5:.5 D5:1 Bb4:1 | C5:1 E5:1 G4:1 -:1' },
+  town: { bpm:112, lead:'square', chords:'G D Em C G D C D',
+    melody:'B4:.5 D5:.5 G5:1 F#5:.5 G5:.5 D5:1 | A4:.5 D5:.5 F#5:1 E5:.5 D5:.5 A4:1 | G4:.5 B4:.5 E5:1 D5:.5 E5:.5 G5:1 | E5:1.5 D5:.5 C5:1 -:1 | B4:.5 D5:.5 G5:1 A5:.5 G5:.5 D5:1 | F#5:1 A5:1 F#5:.5 E5:.5 D5:1 | E5:.5 G5:.5 E5:.5 D5:.5 C5:1 E5:1 | D5:2 -:2' },
+  city: { bpm:120, lead:'square', drums:true, chords:'C G Am F C G F G Am Em F C Dm Am F G',
+    melody:'G4:.5 C5:.5 E5:1 D5:.5 C5:.5 G4:1 | B4:.5 D5:.5 G5:1 F5:.5 D5:.5 B4:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | A4:1 C5:.5 D5:.5 F5:1 -:1 | E5:1 G5:.5 E5:.5 C5:1 E5:1 | D5:1 G5:.5 D5:.5 B4:1 D5:1 | A4:.5 C5:.5 F5:1 E5:.5 D5:.5 C5:1 | D5:3 -:1 | E5:1.5 D5:.5 C5:1 A4:1 | B4:1.5 G4:.5 E5:1 -:1 | A4:.5 C5:.5 F5:1 A5:1 F5:1 | E5:2 G5:1 -:1 | F5:1.5 E5:.5 D5:1 A4:1 | C5:1.5 B4:.5 A4:1 E5:1 | F5:.5 A5:.5 G5:.5 F5:.5 E5:1 C5:1 | D5:1 B4:1 G4:1 -:1' },
+  shop: { bpm:104, lead:'square', drums:true, chords:'Cmaj7 Am7 Dm7 G7 Cmaj7 Am7 Dm7 G7',
+    melody:'E5:.5 -:.5 G5:.5 E5:.5 B4:1 C5:1 | A4:.5 -:.5 C5:.5 E5:.5 G5:1 -:1 | F5:.5 -:.5 A5:.5 F5:.5 C5:1 D5:1 | B4:.5 D5:.5 F5:.5 D5:.5 G4:1 -:1 | E5:.5 G5:.5 B5:1 A5:.5 G5:.5 E5:1 | C5:.5 E5:.5 A5:1 G5:.5 E5:.5 C5:1 | D5:.5 F5:.5 A5:.5 F5:.5 D5:1 C5:1 | B4:1 D5:1 G4:1 -:1' },
+  sport: { bpm:138, lead:'square', drums:true, chords:'Am F C G Am F G E',
+    melody:'A4:.5 A4:.5 C5:.5 E5:.5 A5:1 G5:.5 E5:.5 | F5:.5 E5:.5 C5:.5 A4:.5 C5:1 -:1 | G4:.5 C5:.5 E5:.5 G5:.5 E5:1 C5:1 | D5:.5 B4:.5 G4:.5 B4:.5 D5:1 -:1 | A4:.5 C5:.5 E5:.5 A5:.5 C6:1 A5:1 | A5:.5 F5:.5 C5:.5 F5:.5 A5:1 F5:1 | G5:.5 D5:.5 B4:.5 D5:.5 G5:1 F5:.5 D5:.5 | E5:1 G#4:.5 B4:.5 E5:1 -:1' },
+  night: { bpm:80, lead:'triangle', chords:'Dmaj7 Bm7 Gmaj7 A7 Dmaj7 Bm7 Gmaj7 A7',
+    melody:'F#5:2 E5:.5 D5:.5 A4:1 | D5:2 B4:1 -:1 | B4:1 D5:1 F#5:1.5 D5:.5 | E5:3 -:1 | A5:1.5 F#5:.5 E5:1 D5:1 | F#5:2 D5:1 B4:1 | G4:1 B4:1 D5:1 F#5:1 | E5:1 C#5:1 A4:1 -:1' },
+  beach: { bpm:96, lead:'triangle', waves:true, chords:'C F C G C F G C F C Dm G F C G C',
+    melody:'G4:.5 C5:.5 E5:.5 G5:1 E5:.5 C5:1 | A4:.5 C5:.5 F5:.5 A5:1 F5:.5 C5:1 | E5:.5 G5:1 E5:.5 D5:.5 C5:.5 G4:1 | D5:2 B4:1 -:1 | G4:.5 C5:.5 E5:.5 G5:1 A5:.5 G5:1 | F5:.5 A5:1 F5:.5 C5:1 A4:1 | B4:.5 D5:.5 G5:.5 F5:1 D5:.5 B4:1 | C5:2 -:2 | A5:1.5 G5:.5 F5:1 C5:1 | G5:1.5 E5:.5 C5:1 -:1 | F5:.5 E5:.5 D5:1 A4:1 D5:1 | B4:1 D5:1 G5:1 -:1 | F5:.5 A5:.5 C6:1 A5:1 F5:1 | E5:.5 G5:.5 C6:1 G5:1 E5:1 | D5:.5 F5:.5 B4:1 D5:1 F5:.5 D5:.5 | C5:2 -:2' },
+  race: { bpm:160, lead:'square', drums:true, chords:'Em C D Em Em C D B',
+    melody:'E5:.5 E5:.5 G5:.5 E5:.5 B5:1 A5:.5 G5:.5 | E5:.5 G5:.5 C5:.5 E5:.5 G5:1 E5:1 | F#5:.5 D5:.5 A4:.5 D5:.5 F#5:1 A5:1 | G5:.5 F#5:.5 E5:1 B4:1 -:1 | E5:.5 G5:.5 B5:.5 E5:.5 G5:1 B5:1 | C6:1 B5:.5 G5:.5 E5:1 C5:1 | D5:.5 F#5:.5 A5:.5 F#5:.5 D5:1 A5:1 | B5:1 F#5:.5 D#5:.5 B4:1 -:1' }
+};
+const MAP_SONG = { room:'cosy', kahouse:'cosy', town:'town', city:'town', celadon:'city', mall:'shop', restaurant:'shop',
+  badminton:'sport', gym:'sport', driveway:'night', beach:'beach' };
+const CHORD_STEPS = { '':[0,4,7,12], m:[0,3,7,12], maj7:[0,4,7,11], m7:[0,3,7,10], '7':[0,4,7,10] };
+
+function compileSong(song){
+  const events = [], semis = (f, n)=>f*Math.pow(2, n/12);
+  const chords = song.chords.split(' ');
+  let beat = 0;
+  song.melody.split(/[\s|]+/).forEach(tok=>{
+    const [n, len] = tok.split(':');
+    if(n !== '-') events.push({ beat, len:Number(len)*0.92, freq:noteFreq(n), type:song.lead, vol: song.lead==='square' ? 0.07 : 0.2 });
+    beat += Number(len);
+  });
+  chords.forEach((c, bar)=>{
+    const [, root, kind] = c.match(/^([A-G][#b]?)(.*)$/);
+    const steps = CHORD_STEPS[kind], low = noteFreq(root+'2'), mid = noteFreq(root+'3');
+    [0, 2].forEach(b=>events.push({ beat:bar*4+b, len:1.6, freq: b ? semis(low, 7) : low, type:'triangle', vol:0.28 }));
+    for(let i=0;i<8;i++) events.push({ beat:bar*4+i*0.5, len:0.45, freq:semis(mid, steps[[0,1,2,3,2,1,2,1][i]]), type:'triangle', vol:0.09 });
+    if(song.drums) for(let i=0;i<8;i++) events.push({ beat:bar*4+i*0.5, hat:true, vol: i%2 ? 0.05 : 0.02 });
+  });
+  events.sort((a,b)=>a.beat-b.beat);
+  return { events, beats:chords.length*4, spb:60/song.bpm };
+}
+
+let nowPlaying = null; // {name, song, gain, startAt, idx}
+
+function startWaves(out){
+  const src = noiseSource(), lp = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  const lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 700;
+  g.gain.value = 0.09; depth.gain.value = 0.07; lfo.frequency.value = 0.14;
+  lfo.connect(depth); depth.connect(g.gain);
+  src.connect(lp); lp.connect(g); g.connect(out);
+  src.start(); lfo.start();
+  return ()=>{ src.stop(); lfo.stop(); };
+}
+
+function playSong(name){
+  if(!audioCtx || (nowPlaying && nowPlaying.name === name)) return;
+  const now = audioCtx.currentTime;
+  if(nowPlaying){
+    const old = nowPlaying;
+    old.gain.gain.setTargetAtTime(0, now, 0.12);
+    setTimeout(()=>{ if(old.stopWaves) old.stopWaves(); old.gain.disconnect(); }, 900);
+  }
+  const song = SONGS[name];
+  if(!song.compiled) song.compiled = compileSong(song);
+  const gain = audioCtx.createGain();
+  gain.connect(musicGain);
+  nowPlaying = { name, song:song.compiled, gain, startAt:now+0.35, idx:0, stopWaves: song.waves ? startWaves(gain) : null };
+}
+
+function scheduleMusic(){
+  if(!nowPlaying || audioCtx.state !== 'running') return;
+  const { song, gain } = nowPlaying, now = audioCtx.currentTime;
+  for(;;){
+    const ev = song.events[nowPlaying.idx];
+    const at = nowPlaying.startAt + ev.beat*song.spb;
+    if(at > now+0.35) return;
+    if(at >= now){ // anything already late is dropped rather than played in a burst
+      if(ev.hat) playHat(at, ev.vol, gain);
+      else playTone(ev.freq, at, ev.len*song.spb, ev.type, ev.vol, gain);
+    }
+    nowPlaying.idx++;
+    if(nowPlaying.idx >= song.events.length){
+      nowPlaying.idx = 0;
+      nowPlaying.startAt += song.beats*song.spb;
+    }
+  }
+}
+
+function updateMusic(){
+  playSong(minigameActive ? (minigame && minigame.kind==='driving' ? 'race' : 'sport') : MAP_SONG[currentMapId]);
+}
+
+// each entry: [note, start seconds, length seconds]
+const SFX = {
+  notify:  { type:'sine',     vol:0.28, notes:[['D6',0,.09],['F#6',.1,.16]] },
+  egg:     { type:'square',   vol:0.12, notes:[['C5',0,.08],['E5',.07,.08],['G5',.14,.08],['C6',.21,.22]] },
+  memory:  { type:'triangle', vol:0.4,  notes:[['G4',0,.14],['C5',.13,.14],['E5',.26,.14],['G5',.39,.3],['E5',.39,.3],['C6',.62,.6]] },
+  correct: { type:'square',   vol:0.12, notes:[['G5',0,.1],['C6',.1,.25]] },
+  wrong:   { type:'square',   vol:0.09, notes:[['E4',0,.14],['C4',.15,.25]] },
+  door:    { type:'triangle', vol:0.3,  notes:[['G3',0,.08],['C4',.08,.12]] }
+};
+function playSfx(name){
+  if(!audioCtx || audioCtx.state !== 'running') return;
+  const fx = SFX[name], now = audioCtx.currentTime;
+  fx.notes.forEach(([n, t, d])=>playTone(noteFreq(n), now+t, d, fx.type, fx.vol, sfxGain));
+}
+
+const VOICE_FREQ = { Bob:210, 'Kay Aun':260, Liz:430 };
+function playVoice(speaker, line){
+  if(!audioCtx || audioCtx.state !== 'running') return;
+  const base = VOICE_FREQ[speaker] || 300, now = audioCtx.currentTime;
+  const blips = Math.min(7, 2+Math.floor(line.length/18));
+  for(let i=0;i<blips;i++) playTone(base*(0.92+Math.random()*0.2), now+i*0.065, 0.045, 'square', 0.07, sfxGain);
 }
 
 function openMemento(memento){
-  playNotifySound();
+  playSfx('notify');
   openDialogue({ name: memento.speaker || HIM_NAME, dialogue: memento.dialogue, followupMemento: memento });
 }
 
@@ -3016,6 +3238,7 @@ function openDialogue(npc){
 function renderDialogueLine(){
   dialogNameEl().textContent = activeNPC.name || HIM_NAME;
   dialogTextEl().textContent = activeNPC.dialogue[dialogueLineIdx];
+  playVoice(activeNPC.name || HIM_NAME, activeNPC.dialogue[dialogueLineIdx]);
 }
 
 function advanceDialogue(){
@@ -3099,12 +3322,14 @@ function answerChallenge(choice){
   if(!activeChallenge) return;
   if(choice === activeChallenge.correct){
     activeChallenge.solved = true;
+    playSfx('correct');
     challengeFeedbackEl().textContent = activeChallenge.successText;
     challengeFeedbackEl().className = 'correct';
     Array.from(challengeOptionsEl().children).forEach(btn=>btn.disabled = true);
     challengeAwaitingClose = true;
     challengeAdvanceEl().classList.add('show');
   } else {
+    playSfx('wrong');
     challengeFeedbackEl().textContent = activeChallenge.failText;
     challengeFeedbackEl().className = 'wrong';
   }
@@ -3135,6 +3360,23 @@ function unlockMemory(id){
   if(!mem || mem.unlocked) return; // already collected, no repeat toast
   mem.unlocked = true;
   showMemoryToast(mem);
+  playSfx('memory');
+  floatHearts();
+}
+
+function floatHearts(){
+  const layer = document.getElementById('heartLayer');
+  for(let i=0;i<12;i++){
+    const h = document.createElement('span');
+    h.className = 'floatHeart';
+    h.textContent = '\u2665';
+    h.style.left = (4+Math.random()*88)+'%';
+    h.style.fontSize = (14+Math.random()*16)+'px';
+    h.style.animationDelay = (Math.random()*0.7)+'s';
+    h.style.setProperty('--drift', (Math.random()*50-25)+'px');
+    layer.appendChild(h);
+    setTimeout(()=>h.remove(), 3100);
+  }
 }
 
 function showMemoryToast(mem){
@@ -3264,6 +3506,7 @@ function loop(){
     draw();
   }
   updateObjectiveBanner();
+  updateMusic();
   requestAnimationFrame(loop);
 }
 
@@ -3311,6 +3554,9 @@ function startGame(){
   document.getElementById('journalBtn').addEventListener('click', openJournal);
   document.getElementById('journalCloseBtn').addEventListener('click', closeJournal);
   initEditor();
+  initAudio();
+  renderSoundBtn();
+  document.getElementById('soundBtn').addEventListener('click', e=>{ setMuted(!muted); e.target.blur(); });
   setInterval(saveGame, 1000);
   window.addEventListener('pagehide', saveGame);
   loop();
