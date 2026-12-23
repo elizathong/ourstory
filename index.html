@@ -57,6 +57,16 @@
   }
   #confirmBtn.ready{ opacity:1; pointer-events:auto; }
   #confirmBtn:active{ transform:translateY(2px); box-shadow:0 2px 0 var(--coral-dark); }
+  #continuePanel{ display:none; flex-direction:column; align-items:center; gap:16px; }
+  #continueBtn{
+    font-size:15px; font-weight:600; letter-spacing:1px;
+    background:var(--coral); color:#2a1030; border:none; padding:14px 34px;
+    border-radius:30px; cursor:pointer; box-shadow:0 4px 0 var(--coral-dark);
+  }
+  #startOverBtn{
+    font-size:13px; background:none; border:none; color:var(--cream); opacity:.75;
+    text-decoration:underline; padding:10px; cursor:pointer;
+  }
 
   /* ---------- Room / game ---------- */
   #gameScreen{ display:none; flex-direction:column; align-items:center; margin:0 -16px; }
@@ -248,7 +258,11 @@
 <body>
 <div id="app">
   <h1>OUR STORY</h1>
-  <p class="sub">choose your character &#9829;</p>
+  <p class="sub" id="startSub">choose your character &#9829;</p>
+  <div id="continuePanel">
+    <button id="continueBtn"></button>
+    <button id="startOverBtn">Start over</button>
+  </div>
   <div id="charGrid"></div>
   <div id="nameField">
     <label for="nameInput">Name your character</label>
@@ -367,18 +381,93 @@ function closeWelcomeDialog(){
 }
 document.getElementById('welcomeDialogBtn').addEventListener('click', closeWelcomeDialog);
 
-confirmBtn.addEventListener('click', ()=>{
-  if(!youChar || !nameInput.value.trim()) return;
-  playerName = nameInput.value.trim();
+function beginGame(){
   document.getElementById('app').querySelectorAll(':scope > *:not(#gameScreen)').forEach(el=>el.style.display='none');
   document.getElementById('gameScreen').style.display = 'flex';
   document.getElementById('roomLabel').textContent = MAPS.room.label;
   PLAYER_RUN = RUN_DATA[youChar];
   PLAYER_IDLE = IDLE_DATA_IMG[youChar];
   startGame();
+}
+
+confirmBtn.addEventListener('click', ()=>{
+  if(!youChar || !nameInput.value.trim()) return;
+  playerName = nameInput.value.trim();
+  beginGame();
   welcomeDialogEl.classList.add('show');
   introDialogueActive = true;
 });
+
+/* ---------- Saved progress (kept in this browser only) ---------- */
+const SAVE_KEY = 'ourstory-save-v1';
+
+function readSave(){
+  try{
+    const save = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return save && CHAR_DATA[save.char] && save.name ? save : null;
+  }catch(e){ return null; }
+}
+
+// Only saves between interactions, so a refresh mid-scene replays that scene instead of skipping it.
+function saveGame(){
+  if(dialogueActive || challengeActive || followupPending || photoViewerActive || introDialogueActive
+    || minigameActive || transition || player.moving || pendingDoorAction
+    || dialogBoxEl().classList.contains('fadeOut')) return;
+  const ids = (list, done)=>list.filter(done).map(x=>x.id);
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      char: youChar, name: playerName,
+      map: currentMapId, x: player.x, y: player.y, facing: player.facing,
+      memories: ids(MEMORIES, m=>m.unlocked),
+      challenges: ids(CHALLENGES, c=>c.solved),
+      spots: ids(MINIGAME_SPOTS, s=>s.solved),
+      talked: ids(NPCS, n=>n.talked === true),
+      eggs: ids(TURTLE_EGGS, e=>e.found),
+      eggHuntStarted: beachEggHuntStarted,
+      gym: gymProgress
+    }));
+  }catch(e){ /* storage blocked or full — the game still plays, it just won't resume */ }
+}
+
+function restoreSave(save){
+  const mark = (list, saved, key)=>list.forEach(x=>{ if((saved||[]).includes(x.id)) x[key] = true; });
+  mark(MEMORIES, save.memories, 'unlocked');
+  mark(CHALLENGES, save.challenges, 'solved');
+  mark(MINIGAME_SPOTS, save.spots, 'solved');
+  mark(NPCS, save.talked, 'talked');
+  mark(TURTLE_EGGS, save.eggs, 'found');
+  beachEggHuntStarted = !!save.eggHuntStarted;
+  Object.assign(gymProgress, save.gym);
+  const map = MAPS[save.map];
+  if(!map) return;
+  enterMap(save.map, save.x, save.y, save.facing);
+  if(isBlocked(save.x, save.y)) enterMap(save.map, map.spawn.x, map.spawn.y, map.spawn.facing);
+}
+
+function showContinue(save){
+  const startSub = document.getElementById('startSub');
+  const panel = document.getElementById('continuePanel');
+  startSub.textContent = 'welcome back \u2665';
+  grid.style.display = 'none';
+  confirmBtn.style.display = 'none';
+  panel.style.display = 'flex';
+  document.getElementById('continueBtn').textContent = 'Continue as ' + save.name;
+  document.getElementById('continueBtn').addEventListener('click', ()=>{
+    youChar = save.char;
+    playerName = save.name;
+    beginGame();
+    restoreSave(save);
+  });
+  document.getElementById('startOverBtn').addEventListener('click', ()=>{
+    if(!confirm('Start over from the beginning? Your saved progress will be replaced.')) return;
+    startSub.textContent = 'choose your character \u2665';
+    panel.style.display = 'none';
+    grid.style.display = '';
+    confirmBtn.style.display = '';
+  });
+}
+const existingSave = readSave();
+if(existingSave) showContinue(existingSave);
 
 /* =====================================================================
    ROOM / GAME
@@ -1341,6 +1430,7 @@ const NPCS = [
     sprite: 'Max',
     name: 'Kay Aun',
     talked: false,
+    requiresMemory: 'long-drives', // the first-trip chapter takes over the car, so the long-drives scene must come first
     dialogue: [
       "We spent that whole evening wandering around the mall together — no real plan, just talking and laughing at nothing in particular.",
       "And then, somewhere between one shop and the next, I just held my hand out. No big speech, no build-up, nothing rehearsed.",
@@ -2824,6 +2914,7 @@ function facingTile(){
 
 function npcUnlocked(npc){
   if(npc.id==='beach-liz' && !beachEggHuntDone()) return false;
+  if(npc.requiresMemory && !MEMORIES.find(m=>m.id===npc.requiresMemory).unlocked) return false;
   if(!npc.requiresTalked) return true;
   const other = NPCS.find(n=>n.id===npc.requiresTalked);
   return !!(other && other.talked === true);
@@ -3217,6 +3308,8 @@ function startGame(){
   document.getElementById('journalBtn').addEventListener('click', openJournal);
   document.getElementById('journalCloseBtn').addEventListener('click', closeJournal);
   initEditor();
+  setInterval(saveGame, 1000);
+  window.addEventListener('pagehide', saveGame);
   loop();
 }
 </script>
