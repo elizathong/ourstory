@@ -1343,7 +1343,7 @@ const NPCS = [
     name: 'Kay Aun',
     dialogue: [
       "Man, this bulgogi is unreal.",
-      "This was actually where I asked her out officially, you know — right at this table. Rehearsed the whole speech in the bathroom beforehand, if I'm honest.",
+      "This was our first date, you know — right at this table. I was so nervous I rehearsed what to say in the bathroom, if I'm honest.",
       "Best decision I ever made, ordering way too much banchan that night. Okay, minor regrets about the bill."
     ]
   },
@@ -3175,12 +3175,15 @@ function computeObjective(){
   }
   if(!firstTrip.unlocked) return "Head back into Petaling Jaya — there's someone there with more to tell you.";
   if(!drivingSpot.solved) return "Get back in the car at the driveway — they're waiting to take you somewhere.";
-  if(!beachTrip.unlocked) return "Look around — there's one more thing to find here.";
-  if(beachEggHuntStarted && !beachEggsAllFound() && !beachEggHuntDone()){
-    const remaining = TURTLE_EGGS.filter(e=>!e.found).length;
-    return `(Optional) ${remaining} turtle egg${remaining===1?'':'s'} still hiding on the beach.`;
+  if(!beachTrip.unlocked){
+    if(beachEggHuntDone()) return "Go talk to Kay Aun and Liz on the beach.";
+    if(beachEggsAllFound()) return "You found them all! Bring the eggs back to Bob.";
+    if(!beachEggHuntStarted) return "Go talk to Bob on the beach.";
+    const eggsLeft = TURTLE_EGGS.filter(e=>!e.found).length;
+    return `${eggsLeft} turtle egg${eggsLeft===1?'':'s'} left to find on the beach.`;
   }
-  if(beachEggsAllFound() && !beachEggHuntDone()) return "(Optional) Bring the turtle eggs back to Bob.";
+  const hidden = MEMORIES.filter(m=>!m.unlocked).length;
+  if(hidden) return hidden===1 ? "There's still 1 memory hidden out there." : `There are still ${hidden} memories hidden out there.`;
   return "That's every memory collected. ♥ Thanks for walking through our story.";
 }
 
