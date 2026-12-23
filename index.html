@@ -436,6 +436,7 @@ function saveGame(){
       spots: ids(MINIGAME_SPOTS, s=>s.solved),
       talked: ids(NPCS, n=>n.talked === true),
       eggs: ids(TURTLE_EGGS, e=>e.found),
+      keepsakes: ids(KEEPSAKES, k=>k.found),
       eggHuntStarted: beachEggHuntStarted,
       gym: gymProgress
     }));
@@ -449,6 +450,7 @@ function restoreSave(save){
   mark(MINIGAME_SPOTS, save.spots, 'solved');
   mark(NPCS, save.talked, 'talked');
   mark(TURTLE_EGGS, save.eggs, 'found');
+  mark(KEEPSAKES, save.keepsakes, 'found');
   beachEggHuntStarted = !!save.eggHuntStarted;
   Object.assign(gymProgress, save.gym);
   const map = MAPS[save.map];
@@ -531,6 +533,58 @@ const TILE_SRC = {
 };
 const TILE_IMG = {};
 Object.keys(TILE_SRC).forEach(n=>{ const img = new Image(); img.src = TILE_SRC[n]; TILE_IMG[n] = img; });
+
+// 16x16 props drawn from text: each letter is a colour, "." is see-through
+const PIXEL_COLORS = { K:'#3a2a2a', W:'#ffffff', B:'#5a8fd8', R:'#e0604f', D:'#b8453a', N:'#8a5a3a', T:'#f2cfa0' };
+const PIXEL_PROPS = {
+  shoebox: [
+    '................',
+    '....KKK...KKK...',
+    '...KWWWK.KWWWK..',
+    '..KWWBWWKWWBWWK.',
+    '..KWBWWWKWBWWWK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KRRRRRRRRRRRRK.',
+    '.KDDDDDDDDDDDDK.',
+    '.KRRRRRRRRRRRRK.',
+    '.KRRRWWWWWWRRRK.',
+    '.KRRRWKKKKWRRRK.',
+    '.KRRRWWWWWWRRRK.',
+    '.KRRRRRRRRRRRRK.',
+    '.KDDDDDDDDDDDDK.',
+    '.KKKKKKKKKKKKKK.',
+    '................'
+  ],
+  monkey: [
+    '.....KKKKKK.....',
+    '....KNNNNNNK....',
+    '...KNNNNNNNNK...',
+    '.KKNNTTNNTTNNKK.',
+    'KTKNTTTTTTTTNKTK',
+    'KTKNTKTTTTKTNKTK',
+    '.KKNTTTTTTTTNKK.',
+    '...KTTTKKTTTK...',
+    '....KTTTTTTK....',
+    '...KNKKKKKKNK...',
+    '..KNNNTTTTNNNK..',
+    '..KNKNTTTTNKNK..',
+    '..KKKNTTTTNKKK..',
+    '...KNNNKKNNNK...',
+    '...KTTK..KTTK...',
+    '....KK....KK....'
+  ]
+};
+Object.keys(PIXEL_PROPS).forEach(n=>{
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const cx = c.getContext('2d');
+  PIXEL_PROPS[n].forEach((row, y)=>[...row].forEach((ch, x)=>{
+    if(ch === '.') return;
+    cx.fillStyle = PIXEL_COLORS[ch];
+    cx.fillRect(x, y, 1, 1);
+  }));
+  TILE_IMG[n] = c;
+});
 
 const NATIVE = 16, SCALE = 2, TILE = NATIVE*SCALE; // 32px on-screen tiles
 const VIEW_W = 11, VIEW_H = 10; // camera viewport, in tiles - fixed regardless of map size
@@ -831,7 +885,9 @@ const MAPS = {
       [1,1,1,1,1,1,1,1,1,1,1,1,1]
     ],
     defaultProps: [
-      {x:7, y:4, wT:1, hT:1, img:'phone', walkable:false}
+      {x:7, y:4, wT:1, hT:1, img:'phone', walkable:false},
+      {x:1, y:7, wT:1, hT:1, img:'shoebox', walkable:false},
+      {x:10, y:3, wT:1, hT:1, img:'monkey', walkable:false}
     ],
     spawn: {x:4, y:7, facing:'up'},
     warps: [
@@ -1811,6 +1867,20 @@ const MEMENTOS = [
   }
 ];
 
+/* ---------- Keepsakes (optional little finds, marked with a yellow heart) ----------
+   Never needed for the story and not counted as memories. The object itself
+   is a prop on the same tile in that map's defaultProps. */
+const KEEPSAKES = [
+  { id:'badminton-shoes', map:'kahouse', x:1, y:7, found:false, dialogue: [
+    "Badminton shoes. The first gift he ever bought me.",
+    "We returned that pair, so he got me another. I still play in them."
+  ] },
+  { id:'monkey-toy', map:'kahouse', x:10, y:3, found:false, dialogue: [
+    "From Japan. You don't really like it, but it looks so much like you.",
+    "Sorry bb."
+  ] }
+];
+
 /* ---------- Map hints (a floating "!" marking a spot worth walking into,
    like an unmarked side-path into another map, with no object to interact with) ---------- */
 const MAP_HINTS = [];
@@ -2088,6 +2158,9 @@ function draw(){
   MEMENTOS.filter(m=>m.map===currentMapId && mementoHasHint(m)).forEach(m=>{
     drawHintMarker(gctx, m.hintX*TILE, m.hintY*TILE, '#ffd166', 1/zoom);
   });
+  KEEPSAKES.filter(k=>k.map===currentMapId && !k.found).forEach(k=>{
+    drawHeartMarker(gctx, k.x*TILE+TILE/2, k.y*TILE-6/zoom, 1/zoom);
+  });
   MAP_HINTS.filter(h=>h.map===currentMapId).forEach(h=>{
     drawHintMarker(gctx, h.hintX*TILE, h.hintY*TILE, '#6fb5ff', 1/zoom);
   });
@@ -2173,6 +2246,25 @@ function drawHintMarker(ctx, x, y, color, mscale){
   ctx.font = `bold ${15*mscale}px monospace`;
   ctx.textAlign = 'center';
   ctx.fillText('!', x, cy);
+}
+
+function drawHeartMarker(ctx, x, y, mscale){
+  const cy = y + Math.sin(Date.now()/260)*3*mscale;
+  ctx.save();
+  ctx.translate(x, cy);
+  ctx.scale(mscale, mscale);
+  ctx.beginPath();
+  ctx.moveTo(0, 7);
+  ctx.bezierCurveTo(-13, -2, -7, -11, 0, -4);
+  ctx.bezierCurveTo(7, -11, 13, -2, 0, 7);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#2a1030';
+  ctx.stroke();
+  ctx.fillStyle = '#ffd23f';
+  ctx.fill();
+  ctx.restore();
 }
 
 const EGG_POP_MS = 1500;
@@ -2992,6 +3084,13 @@ function tryInteract(){
   if(spot){ startTransition(()=>startMinigame(spot.kind, spot.id)); return true; }
   const memento = mementoAt(t.x, t.y);
   if(memento){ openMemento(memento); return true; }
+  const keepsake = KEEPSAKES.find(k=>k.map===currentMapId && k.x===t.x && k.y===t.y);
+  if(keepsake){
+    keepsake.found = true;
+    playSfx('notify');
+    openDialogue({ name:'Liz', dialogue:keepsake.dialogue });
+    return true;
+  }
   const npc = npcAt(t.x, t.y);
   if(!npc) return false;
   if(npc.id==='beach-bob') updateBeachBobState(npc);
