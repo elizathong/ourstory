@@ -537,7 +537,7 @@ Object.keys(TILE_SRC).forEach(n=>{ const img = new Image(); img.src = TILE_SRC[n
 // 16x16 props drawn from text: each letter is a colour, "." is see-through
 const PIXEL_COLORS = { K:'#3a2a2a', W:'#ffffff', B:'#5a8fd8', R:'#e0604f', D:'#b8453a', N:'#8a5a3a', T:'#f2cfa0',
   G:'#3f8f5a', S:'#b9d8c0', Y:'#ffd23f', P:'#f7a8c4' };
-const PIXEL_SIZE = { record:2, jenga:2, picnic:3 }; // tiles across, for maps drawn zoomed out; the rest are 1
+const PIXEL_SIZE = { record:2, picnic:3 }; // tiles across, for maps drawn zoomed out; the rest are 1
 const PIXEL_PROPS = {
   shoebox: [
     '................',
@@ -982,6 +982,7 @@ const MAPS = {
     ],
     defaultProps: [
       {x:7, y:4, wT:1, hT:1, img:'phone', walkable:false},
+      {x:6, y:4, wT:1, hT:1, img:'jenga', walkable:false},
       {x:1, y:7, wT:1, hT:1, img:'shoebox', walkable:false},
       {x:10, y:3, wT:1, hT:1, img:'monkey', walkable:false}
     ],
@@ -1334,9 +1335,7 @@ const MAPS = {
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
     ],
-    defaultProps: [
-      {x:33, y:13, wT:2, hT:2, img:'jenga', walkable:false}
-    ],
+    defaultProps: [],
     spawn: {x:70, y:2, facing:'left'},
     warps: [
       {x:70,y:2,dir:'right', to:'driveway', spawnX:30, spawnY:51, spawnFacing:'up'}
@@ -1998,7 +1997,7 @@ const KEEPSAKES = [
   { id:'joey-palm', map:'city', x:5, y:10, found:false, dialogue: [
     "Silver joey palm. He wants one in the middle of the living room."
   ] },
-  { id:'jenga', map:'beach', x:33, y:13, size:2, found:false, dialogue: [
+  { id:'jenga', map:'kahouse', x:6, y:4, found:false, dialogue: [
     "Jenga. Kay Aun lost.",
     "This stays up forever."
   ] },
