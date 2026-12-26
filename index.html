@@ -3649,6 +3649,13 @@ function currentGoal(){
     const eggsLeft = TURTLE_EGGS.filter(e=>!e.found).length;
     return { ...beach, here:`${eggsLeft} turtle egg${eggsLeft===1?'':'s'} left to find on the beach.` };
   }
+  if(!have('turtle-release-clip')) return { map:'beach', at:[16,26], place:'the beach', here:"There's a video of baby turtles — look for the \"!\" on the sand by the big green umbrella." };
+  if(!have('turtle-swim-clip')){
+    // the sea is blocked except for one straight path, so lead him to where it starts
+    const wading = currentMapId==='beach' && player.x===21 && player.y>=25;
+    return { map:'beach', at: wading ? [21,38] : [21,25], point: wading ? null : 'down', place:'the beach', here:"One more turtle video — walk into the sea at the arrow, straight down to the green float." };
+  }
+  if(!have('secret-note')) return { map:'town', at:[20,18], place:'town. Someone left a note there', here:"Someone hid a note in town. Look for the \"!\"." };
   return null;
 }
 
@@ -3705,8 +3712,6 @@ function computeObjective(){
     const exit = nextExit(goal.map);
     return exit ? `Go to ${goal.place}. ${WAY_OUT[currentMapId+'>'+exit.to]}` : goal.here;
   }
-  const hidden = MEMORIES.filter(m=>!m.unlocked).length;
-  if(hidden) return hidden===1 ? "There's still 1 memory hidden out there." : `There are still ${hidden} memories hidden out there.`;
   return "That's every memory collected. ♥ Thanks for walking through our story.";
 }
 
@@ -3719,8 +3724,9 @@ function drawGuide(ctx, zoom, camX, camY){
   const W = gameCanvas.width, H = gameCanvas.height, pad = 20;
   const x = ((at[0]+0.5)*TILE-camX)*zoom, y = ((at[1]+0.5)*TILE-camY)*zoom;
   const onScreen = x>=0 && x<=W && y>=0 && y<=H;
-  if(onScreen && !exit) return; // it already has its own "!"
-  const ang = onScreen ? { right:0, down:Math.PI/2, left:Math.PI, up:-Math.PI/2 }[exit.dir] : Math.atan2(y-H/2, x-W/2);
+  const dir = exit ? exit.dir : goal.point;
+  if(onScreen && !dir) return; // it already has its own "!"
+  const ang = onScreen ? { right:0, down:Math.PI/2, left:Math.PI, up:-Math.PI/2 }[dir] : Math.atan2(y-H/2, x-W/2);
   const bob = Math.sin(Date.now()/200)*3;
   const px = Math.max(pad, Math.min(W-pad, x)) + Math.cos(ang)*bob, py = Math.max(pad, Math.min(H-pad, y)) + Math.sin(ang)*bob;
   ctx.save();
