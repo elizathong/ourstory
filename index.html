@@ -289,7 +289,7 @@
       <div id="welcomeDialog">
         <div class="card">
           <h2>Welcome to Our Story &#9829;</h2>
-          <p>There are a few challenges hidden around for you to find and complete.<br>In the meantime, just enjoy getting to know more about us through this story. Enjoy!</p>
+          <p>There are a few challenges hidden around for you to find and complete.<br>In the meantime, just enjoy getting to know more about Liz and Kay Aun through this story. Enjoy!</p>
           <button id="welcomeDialogBtn">Let's go! (or press A)</button>
         </div>
       </div>
@@ -1407,7 +1407,7 @@ const MEMORIES = [
     id: 'first-trip',
     title: 'Pulau Redang',
     chapter: 'Chapter 6 — Normal Couple Things',
-    desc: "Butterflies, overthinking every text, way too much badminton — and then our first actual trip together.",
+    desc: "Butterflies, overthinking every text, way too much badminton — and then their first actual trip together.",
     icon: '🏝️',
     unlocked: false
   },
@@ -1463,6 +1463,7 @@ const NPCS = [
     name: 'Bob',
     dialogue: [
       "Oh — hello there! I've been waiting for someone to wander by. Alone. In this field. For a while.",
+      "Have we met? You look a lot like someone in this story.",
       "I'm the narrator of this little story — think of me as your guide, minus the name, the backstory, or the health insurance.",
       "There are moments scattered all over this world, waiting to be found. Let's start with one of the very first.",
       "Before he was hers, she had to notice him first. Do you know where that happened?"
@@ -1665,6 +1666,7 @@ function updateBeachBobState(npc){
     npc.dialogue = [
       "Wait — you actually found all five? Let me see.",
       "...yep, every single one. Nicely done.",
+      "Kay Aun would be proud. Probably a bit jealous too.",
       "Go talk to Kay Aun and Liz — let them tell you about the whole experience."
     ];
     npc.memoryId = 'turtle-egg-hunt';
@@ -1808,7 +1810,7 @@ const MINIGAME_SPOTS = [
 const BADMINTON_WIN_NPC = {
   name: 'Bob',
   dialogue: [
-    "Ha — that was actually really fun to watch. Better form than their first-date self, honestly.",
+    "Not bad! You play a bit like Kay Aun. Don't tell him I said that.",
     "You know, there's more of this story sitting at Kay Aun's place, if you want to see it.",
     "Head over to Kay Aun's house — I think you'll want to see what's on his phone. Don't judge the meme folder."
   ]
