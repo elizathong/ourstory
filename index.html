@@ -1559,8 +1559,9 @@ const NPCS = [
     dialogue: [
       "We never actually planned where we were driving — we'd just end up somewhere two hours later wondering how we got there.",
       "Those drives were honestly where we really got to know each other. No pressure, no plans, just talking.",
-      "Some of the best nights, not gonna lie. Go on — get in the car, we'll show you."
+      "Our second date was already a long drive, actually. Want to guess where we went?"
     ],
+    followupChallenge: 'second-date-quiz',
     talked: false
   },
   {
@@ -1758,6 +1759,23 @@ const CHALLENGES = [
       "That's the one — we'd just drive around for hours, radio on, no destination in mind.",
       "Head back out to Petaling Jaya — all the way over to the far west edge of town, past the little fountain plaza.",
       "We'll be parked right there."
+    ]
+  },
+  {
+    id: 'second-date-quiz',
+    map: null, // triggered by finishing Liz's driveway dialogue, not a map location
+    tiles: [],
+    question: 'Where did they drive to on their second date?',
+    options: ['Port Dickson', 'KLIA', 'GPO', 'Kuala Selangor'],
+    correct: 'GPO',
+    successText: "Ding ding ding!",
+    failText: "Nope! Think up the hill, cooler air, and a bit of shopping.",
+    solved: false,
+    followupSpeaker: 'Liz',
+    followupDialogue: [
+      "Yep, GPO! Funny thing is, we'd both thought of the same place.",
+      "There were a few awkward moments, but he tried really hard to keep it from being awkward. We ended up talking the whole way up and down.",
+      "Some of the best nights, not gonna lie. Go on — get in the car, we'll show you."
     ]
   },
   {
@@ -3635,7 +3653,7 @@ function currentGoal(){
   if(!have('long-drives')){
     const drive = { map:'driveway', place:'the driveway' };
     if(!talked('driveway-kayaun')) return { ...drive, at:[22,50], here:"Go talk to Kay Aun — he's down by the parked cars." };
-    if(!talked('driveway-liz')) return { ...drive, at:[26,50], here:"Go talk to Liz, next to Kay Aun." };
+    if(!talked('driveway-liz') || !solved('second-date-quiz')) return { ...drive, at:[26,50], here:"Go talk to Liz, next to Kay Aun." };
     return { ...drive, at:[30,52], here:"Get in the car with them." };
   }
   if(!have('mall-handhold')) return { map:'mall', at:[31,20], place:'the mall', here:"Try the exit on the far side of the shop — someone might be waiting just outside." };
