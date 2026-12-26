@@ -1709,7 +1709,7 @@ const CHALLENGES = [
     followupDialogue: [
       "Nice guess — Liz really did build this whole thing, start to finish.",
       "I'm Bob, by the way. I'll be narrating a lot of this — you'll bump into me properly once you're out and about.",
-      "Quick tip: keep an eye on that compass bar up top. 🧭 It'll always tell you what to do next, so you're never wandering around clueless.",
+      "Quick tip: keep an eye on that compass bar up top. 🧭 It'll always tell you what to do next, so you're never wandering around clueless. And if you're lost, just follow the green arrow.",
       "Go on — head out of your room and let's get this started."
     ]
   },
@@ -2310,6 +2310,7 @@ function draw(){
   if(currentMapId === 'celadon') { drawDirectionSign(gctx, zoom, 58.5*TILE, 13*TILE, 'TTDI', 'right'); drawDirectionSign(gctx, zoom, 1.2*TILE, 23*TILE, 'Driveway', 'left'); }
   if(currentMapId === 'city') drawDirectionSign(gctx, zoom, 1.5*TILE, 16*TILE, 'Petaling Jaya', 'left');
   gctx.restore();
+  drawGuide(gctx, zoom, camX, camY);
 }
 
 const MALL_EXIT_SIGN_IMG = (()=>{ const im = new Image(); im.src = MALL_EXIT_SIGN_SRC; return im; })();
@@ -3620,42 +3621,118 @@ function showMemoryToast(mem){
    Walks through the story's milestones in order and shows the first one
    that isn't done yet, so there's always a plain-text answer to "where
    do I go now?" without needing a drawn map. */
-function computeObjective(){
-  const who = CHALLENGES.find(c=>c.id==='who-made-this');
-  const notice = CHALLENGES.find(c=>c.id==='where-did-liz-notice-him');
-  const badmintonMem = MEMORIES.find(m=>m.id==='meet-badminton');
-  const badmintonSpot = MINIGAME_SPOTS.find(s=>s.id==='badminton-court-2');
-  const firstText = MEMORIES.find(m=>m.id==='first-text');
-  const saemaeul = MEMORIES.find(m=>m.id==='saemaeul-photo');
-  const longDrives = MEMORIES.find(m=>m.id==='long-drives');
-  const mallHandhold = MEMORIES.find(m=>m.id==='mall-handhold');
-  const firstTrip = MEMORIES.find(m=>m.id==='first-trip');
-  const drivingSpot = MINIGAME_SPOTS.find(s=>s.id==='driveway-driving');
-  const beachTrip = MEMORIES.find(m=>m.id==='beach-trip');
-
-  if(!who.solved) return "Find the first challenge hiding somewhere in your room.";
-  if(!notice.solved) return "Go talk to Bob — he's waiting out in town.";
-  if(!badmintonMem.unlocked) return "Head to the badminton court in Petaling Jaya.";
-  if(!badmintonSpot.solved) return "Play a rally at the court next door — Kay Aun's waiting.";
-  if(!firstText.unlocked) return "Head over to Kay Aun's house and check out his phone.";
-  if(!saemaeul.unlocked) return "Find your way to the restaurant — Sae Ma Eul.";
-  if(!longDrives.unlocked) return "Head to the far west edge of Petaling Jaya, past the fountain plaza.";
-  if(!mallHandhold.unlocked){
-    if(currentMapId==='mall') return "Try the exit on the far side of the shop — someone might be waiting just outside.";
-    return "Head to the mall — just north of the fountain plaza in Petaling Jaya.";
+function currentGoal(){
+  const solved = id=>CHALLENGES.find(c=>c.id===id).solved;
+  const have = id=>MEMORIES.find(m=>m.id===id).unlocked;
+  const played = id=>MINIGAME_SPOTS.find(s=>s.id===id).solved;
+  const talked = id=>NPCS.find(n=>n.id===id).talked;
+  // place: used while he's on another map. here: used once he's on that map. at: tile to point to.
+  if(!solved('who-made-this')) return { map:'room', at:[5,5], place:'your room', here:"Find the first challenge hiding somewhere in your room." };
+  if(!solved('where-did-liz-notice-him')) return { map:'town', at:[12,10], place:'town, to talk to Bob', here:"Go talk to Bob — look for the \"!\"." };
+  if(!have('meet-badminton')) return { map:'badminton', at:[9,6], place:'the badminton courts', here:"Go talk to Bob next to the court." };
+  if(!played('badminton-court-2')) return { map:'badminton', at:[16,8], place:'the badminton courts', here:"Play a rally on the court on the right." };
+  if(!have('first-text')) return { map:'kahouse', at:[7,4], place:"Kay Aun's house", here:"Check out Kay Aun's phone on the table." };
+  if(!have('saemaeul-photo')) return { map:'restaurant', at:[15,11], place:'the restaurant, Sae Ma Eul', here:"Find Kay Aun and Liz's table and look for the \"!\"." };
+  if(!have('long-drives')){
+    const drive = { map:'driveway', place:'the driveway' };
+    if(!talked('driveway-kayaun')) return { ...drive, at:[22,50], here:"Go talk to Kay Aun — he's down by the parked cars." };
+    if(!talked('driveway-liz')) return { ...drive, at:[26,50], here:"Go talk to Liz, next to Kay Aun." };
+    return { ...drive, at:[30,52], here:"Get in the car with them." };
   }
-  if(!firstTrip.unlocked) return "Head back into Petaling Jaya — there's someone there with more to tell you.";
-  if(!drivingSpot.solved) return "Get back in the car at the driveway — they're waiting to take you somewhere.";
-  if(!beachTrip.unlocked){
-    if(beachEggHuntDone()) return "Go talk to Kay Aun and Liz on the beach.";
-    if(beachEggsAllFound()) return "You found them all! Bring the eggs back to Bob.";
-    if(!beachEggHuntStarted) return "Go talk to Bob on the beach.";
+  if(!have('mall-handhold')) return { map:'mall', at:[31,20], place:'the mall', here:"Try the exit on the far side of the shop — someone might be waiting just outside." };
+  if(!have('first-trip')) return { map:'celadon', at:[14,3], place:'Petaling Jaya, to talk to Liz', here:"Go talk to Liz, on the grass behind the mall." };
+  if(!played('driveway-driving')) return { map:'driveway', at:[30,52], place:'the driveway', here:"Get back in the car — they're waiting to take you somewhere." };
+  if(!have('beach-trip')){
+    const beach = { map:'beach', place:'the beach' };
+    if(beachEggHuntDone()) return { ...beach, at:[58,4], here:"Go talk to Kay Aun and Liz on the beach." };
+    if(beachEggsAllFound()) return { ...beach, at:[48,4], here:"You found them all! Bring the eggs back to Bob." };
+    if(!beachEggHuntStarted) return { ...beach, at:[48,4], here:"Go talk to Bob on the beach." };
     const eggsLeft = TURTLE_EGGS.filter(e=>!e.found).length;
-    return `${eggsLeft} turtle egg${eggsLeft===1?'':'s'} left to find on the beach.`;
+    return { ...beach, here:`${eggsLeft} turtle egg${eggsLeft===1?'':'s'} left to find on the beach.` };
+  }
+  return null;
+}
+
+// How to get from one map to the next, in words he can follow without knowing the area.
+const WAY_OUT = {
+  'room>town': "Leave through the door at the bottom of the room.",
+  'town>room': "It's the house on the top left.",
+  'town>city': "Take the path at the very top of town.",
+  'city>town': "Take the path at the bottom, in the middle.",
+  'city>celadon': "Follow the path all the way left.",
+  'city>kahouse': "It's the house on the top left.",
+  'city>gym': "It's the building marked GYM.",
+  'celadon>city': "Follow the top road all the way right.",
+  'celadon>badminton': "It's the wide orange building with the purple door.",
+  'celadon>restaurant': "It's the little orange building right next to the badminton courts.",
+  'celadon>mall': "It's the tall purple building above the fountain.",
+  'celadon>driveway': "Follow the path past the fountain, all the way left.",
+  'kahouse>city': "Leave through the door at the bottom.",
+  'gym>city': "Leave through the door at the bottom.",
+  'badminton>celadon': "Leave through the door at the bottom.",
+  'restaurant>celadon': "Leave through the door at the bottom.",
+  'mall>celadon': "Leave through the door at the bottom left.",
+  'driveway>celadon': "Follow the path all the way right.",
+  'driveway>beach': "Get back in the car to drive there.",
+  'beach>driveway': "Take the exit at the top right."
+};
+const CAR_TO_BEACH = { x:30, y:52, dir:'down', to:'beach' }; // the car isn't a normal exit, so it has no warp
+function exitsFrom(id){
+  const warps = MAPS[id].warps || [];
+  return id==='driveway' ? warps.concat(CAR_TO_BEACH) : warps;
+}
+
+// First exit on the shortest way to another map, or null if he's already there.
+function nextExit(goalMap){
+  const firstStep = { [currentMapId]:null }, queue = [currentMapId];
+  while(queue.length){
+    const id = queue.shift();
+    if(id===goalMap) break;
+    exitsFrom(id).forEach(w=>{
+      if(w.to in firstStep) return;
+      firstStep[w.to] = firstStep[id] || w.to;
+      queue.push(w.to);
+    });
+  }
+  const step = firstStep[goalMap];
+  if(!step) return null;
+  const dist = w=>Math.abs(w.x-player.x) + Math.abs(w.y-player.y);
+  return exitsFrom(currentMapId).filter(w=>w.to===step).sort((a,b)=>dist(a)-dist(b))[0];
+}
+
+function computeObjective(){
+  const goal = currentGoal();
+  if(goal){
+    const exit = nextExit(goal.map);
+    return exit ? `Go to ${goal.place}. ${WAY_OUT[currentMapId+'>'+exit.to]}` : goal.here;
   }
   const hidden = MEMORIES.filter(m=>!m.unlocked).length;
   if(hidden) return hidden===1 ? "There's still 1 memory hidden out there." : `There are still ${hidden} memories hidden out there.`;
   return "That's every memory collected. ♥ Thanks for walking through our story.";
+}
+
+// Arrow on the right exit, or at the edge of the screen pointing towards it while it's out of view.
+function drawGuide(ctx, zoom, camX, camY){
+  const goal = currentGoal();
+  if(!goal) return;
+  const exit = nextExit(goal.map), at = exit ? [exit.x, exit.y] : goal.at;
+  if(!at) return;
+  const W = gameCanvas.width, H = gameCanvas.height, pad = 20;
+  const x = ((at[0]+0.5)*TILE-camX)*zoom, y = ((at[1]+0.5)*TILE-camY)*zoom;
+  const onScreen = x>=0 && x<=W && y>=0 && y<=H;
+  if(onScreen && !exit) return; // it already has its own "!"
+  const ang = onScreen ? { right:0, down:Math.PI/2, left:Math.PI, up:-Math.PI/2 }[exit.dir] : Math.atan2(y-H/2, x-W/2);
+  const bob = Math.sin(Date.now()/200)*3;
+  const px = Math.max(pad, Math.min(W-pad, x)) + Math.cos(ang)*bob, py = Math.max(pad, Math.min(H-pad, y)) + Math.sin(ang)*bob;
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(20,16,26,0.88)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#7ee0a0'; ctx.stroke();
+  ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -7); ctx.lineTo(-1, 0); ctx.lineTo(-4, 7); ctx.closePath();
+  ctx.fillStyle = '#7ee0a0'; ctx.fill();
+  ctx.restore();
 }
 
 let lastObjectiveText = null;
